@@ -2,7 +2,7 @@
 
 OpenCore EFI for the **HP Spectre x360 13-ae0xx** (Intel i7-8550U, UHD 620).
 
-> ⚠️ **Work in progress.** Boots the macOS installer from USB. See [Known issues](#known-issues) before using.
+> ⚠️ **Work in progress.** Boots the macOS installer from USB. See [Known issues](#known-issues) first.
 
 ---
 
@@ -23,13 +23,24 @@ OpenCore EFI for the **HP Spectre x360 13-ae0xx** (Intel i7-8550U, UHD 620).
 | USB | Mapped with USBToolBox (`UTBMap`) | ✅ |
 | Sleep / wake | — | ⚠️ untested |
 
-**SMBIOS:** `MacBookPro16,2`  ·  **Firmware:** UEFI, Secure Boot **off**  ·  **Boot menu:** `F9`
+**SMBIOS:** `MacBookPro16,2` · **Firmware:** UEFI, Secure Boot **off** · **Boot menu:** `F9`
 
 ---
 
-## 🔴 Before you boot: generate your own SMBIOS
+## 🚀 Quick start
 
-The `config.plist` here ships with **blank** SMBIOS values. You **must** fill in your own:
+Run **`1 - Setup (download macOS + make SMBIOS).bat`** on Windows. It will:
+
+1. Download **macOS** straight from Apple (using `macrecovery.py` from OpenCorePkg)
+2. Download **GenSMBIOS** and help you generate your own serial numbers
+
+Then copy the `EFI` folder and `com.apple.recovery.boot` to a **FAT32 / GPT** USB stick, set **Secure Boot → Disabled** in BIOS, reboot and tap **F9**.
+
+---
+
+## 🔴 You MUST generate your own SMBIOS
+
+The `config.plist` here ships with these fields **deliberately blank**:
 
 ```
 PlatformInfo → Generic →
@@ -41,49 +52,45 @@ PlatformInfo → Generic →
 
 **Never reuse someone else's serial.** If two machines share one, Apple can flag it and **both** lose iCloud and iMessage.
 
-Generate yours with [**GenSMBIOS**](https://github.com/corpnewt/GenSMBIOS):
+The setup script handles this, or do it manually with [GenSMBIOS](https://github.com/corpnewt/GenSMBIOS):
 
-1. Run `GenSMBIOS.bat`
-2. Press `1` → install MacSerial
-3. Press `3` → type `MacBookPro16,2`
-4. Copy the Serial, Board Serial (MLB) and SmUUID into `config.plist` with [ProperTree](https://github.com/corpnewt/ProperTree)
-5. Set `ROM` to any 6-byte hex value (e.g. `112233445566`)
-
----
-
-## Installation
-
-1. **Download macOS yourself** — this repo does **not** include Apple software.
-   Use [`macrecovery.py`](https://github.com/acidanthera/OpenCorePkg/tree/master/Utilities/macrecovery) from OpenCorePkg.
-2. Format a USB stick as **FAT32 / GPT**.
-3. Copy the `EFI` folder to the **root** of the stick, alongside `com.apple.recovery.boot`.
-4. Fill in your SMBIOS (above).
-5. BIOS: **Secure Boot → Disabled**.
-6. Reboot, tap **F9**, pick the USB.
+1. Press `1` → install MacSerial
+2. Press `3` → type `MacBookPro16,2`
+3. Paste the Serial / Board Serial (MLB) / SmUUID into `config.plist` using [ProperTree](https://github.com/corpnewt/ProperTree)
+4. Set `ROM` to any 6-byte hex, e.g. `112233445566`
 
 ---
 
 ## What's included
 
-**Kexts** — Lilu · WhateverGreen · VirtualSMC (SMCProcessor, SMCSuperIO, SMCBatteryManager, SMCLightSensor) · AppleALC · SimpleHDA · AirportItlwm · IntelBluetoothFirmware · IntelBTPatcher · BlueToolFixup · VoodooI2C · VoodooI2CHID · VoodooPS2Controller · NVMeFix · ECEnabler · BrightnessKeys · RestrictEvents · USBToolBox · UTBMap
+**Kexts** — Lilu · WhateverGreen · VirtualSMC (SMCProcessor, SMCSuperIO, SMCBatteryManager, SMCLightSensor) · AppleALC · SimpleHDA · AirportItlwm · itlwm · IntelBluetoothFirmware · IntelBTPatcher · BlueToolFixup · VoodooI2C · VoodooI2CHID · VoodooPS2Controller · NVMeFix · ECEnabler · BrightnessKeys · RestrictEvents · USBToolBox · UTBMap
 
 **SSDTs** — `SSDT-ALSD` · `SSDT-SBUS` · `SSDT-EC` · `SSDT-MCHC` · `SSDT-PLUG` · `SSDT-PNLF` · `SSDT-USBX` · `SSDT-XOSI`
 
 **Drivers** — `OpenRuntime.efi` · `HfsPlus.efi` · `apfs_aligned.efi` · `OpenCanopy.efi` · `ResetNvramEntry.efi`
 
+### Wi-Fi: pick one
+
+`AirportItlwm` and `itlwm` drive the same card and **must not both be enabled**.
+
+| Kext | Wi-Fi menu | Notes |
+|---|---|---|
+| **AirportItlwm** | native macOS Wi-Fi menu | officially supports up to Sonoma |
+| **itlwm** | needs the [HeliPort](https://github.com/OpenIntelWireless/HeliPort) app | works on newer macOS |
+
 ---
 
 ## Known issues
 
-### ❌ Freezes at `EXITBS:START` when booted from the internal EFI partition
+### ❌ Freezes at `EXITBS:START` when launched from the internal EFI partition
 
-Booting OpenCore from a **USB** stick works and reaches the macOS installer. Booting the **byte-identical** `EFI` folder from the laptop's internal EFI partition freezes at:
+Booting OpenCore from a **USB stick** works and reaches the macOS installer. Booting the **byte-identical** `EFI` folder from the laptop's **internal** EFI partition freezes at:
 
 ```
 #[EB|LOG:EXITBS:START]
 ```
 
-The kernel loads fine (`BootKernelExtensions.kc … Ok(0)`) and dies at the firmware hand-off.
+The kernel loads fine (`BootKernelExtensions.kc … Ok(0)`) and then dies at the firmware hand-off.
 
 **Already tested and ruled out:**
 
@@ -96,24 +103,25 @@ The kernel loads fine (`BootKernelExtensions.kc … Ok(0)`) and dies at the firm
 | `ExitBootServicesDelay` (3 s) | no change |
 | SMBIOS `MacBookPro15,2` vs `16,2` | no change |
 | Launch via `EFI\BOOT\BOOTx64.efi` vs `OpenCore.efi` | no change |
-| rEFInd chainload vs direct firmware entry | no change |
+| rEFInd chainload vs direct firmware boot entry | no change |
 
-Appears to be HP firmware state when booting from the internal NVMe. **Ideas and PRs very welcome.**
+Looks like HP firmware state when booting from the internal NVMe. **Ideas and PRs very welcome.**
 
 ### ⚠️ Other
 
 - Sleep / wake untested.
-- `boot-args` include `-v debug=0x100 keepsyms=1` for debugging — remove `-v` once it's stable.
+- `boot-args` is `-v` (verbose) for debugging — remove it once stable.
 
 ---
 
 ## Credits
 
 - [Acidanthera](https://github.com/acidanthera) — OpenCore, Lilu, WhateverGreen, VirtualSMC, AppleALC, NVMeFix
-- [OpenIntelWireless](https://github.com/OpenIntelWireless) — AirportItlwm, IntelBluetoothFirmware
-- [VoodooI2C](https://github.com/VoodooI2C/VoodooI2C) · [USBToolBox](https://github.com/USBToolBox) · [CorpNewt](https://github.com/corpnewt) — GenSMBIOS, ProperTree
-- [Dortania](https://dortania.github.io/OpenCore-Install-Guide/) — the install guide
+- [OpenIntelWireless](https://github.com/OpenIntelWireless) — itlwm / AirportItlwm, IntelBluetoothFirmware, HeliPort
+- [VoodooI2C](https://github.com/VoodooI2C/VoodooI2C) · [USBToolBox](https://github.com/USBToolBox) · [CorpNewt](https://github.com/corpnewt)
+- [Dortania](https://dortania.github.io/OpenCore-Install-Guide/) — the OpenCore install guide
 
 ## Disclaimer
 
-Provided as-is, no warranty. Hackintoshing can cause data loss — back up first. Not affiliated with Apple or HP. **No Apple software is distributed in this repository.**
+Provided as-is, no warranty. Hackintoshing can cause data loss — back up first.
+Not affiliated with Apple or HP. **No Apple software is distributed in this repository**; the setup script downloads macOS from Apple directly.
