@@ -1,0 +1,11 @@
+GenSMBIOS/
+macrecovery/
+com.apple.recovery.boot/
+*.dmg
+*.chunklist
+*.zip
+*.log
+nvram.plist
+opencore-*.txt
+.DS_Store
+._*
